@@ -813,7 +813,7 @@ async fn get_runtime_metrics(
 }
 
 #[tauri::command]
-fn open_isolated_game_window(
+async fn open_isolated_game_window(
     app: AppHandle,
     registry: State<'_, SlotRegistry>,
     game_id: String,

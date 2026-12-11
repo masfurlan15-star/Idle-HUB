@@ -65,6 +65,37 @@ interface LayoutOption {
   shortLabel: string;
 }
 
+function waitNextPaint(timeoutMs = 50): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, timeoutMs);
+    window.requestAnimationFrame(finish);
+  });
+}
+
+function scheduleNextPaint(fn: () => void, timeoutMs = 40): () => void {
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    window.clearTimeout(timer);
+    fn();
+  };
+  const timer = window.setTimeout(run, timeoutMs);
+  const rafId = window.requestAnimationFrame(run);
+  return () => {
+    done = true;
+    window.clearTimeout(timer);
+    window.cancelAnimationFrame(rafId);
+  };
+}
+
 const LAYOUT_OPTIONS: LayoutOption[] = [
   { id: '1x1', label: '1x1 Foco', shortLabel: '1x1', maxVisible: 1 },
   { id: '2x1', label: '2x1 Split', shortLabel: '2x1', maxVisible: 2 },
@@ -296,8 +327,8 @@ export const DeckView: React.FC = () => {
       setConnectingSlots((prev) => ({ ...prev, [slot.id]: true }));
 
       try {
-        // Aguarda um frame para o DOM atualizar o viewport antes de medir
-        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+        // Aguarda o próximo frame (com fallback se a janela estiver em 2º plano) antes de medir
+        await waitNextPaint();
         const measured = measureSlotBounds(slot.id);
         const shouldShow =
           !isModalOpen &&
@@ -329,7 +360,7 @@ export const DeckView: React.FC = () => {
 
         nativeConnectedRef.current.add(slot.id);
         setUrlDrafts((prev) => ({ ...prev, [slot.id]: targetUrl }));
-        window.requestAnimationFrame(() => syncAllNativeBoundsRef.current());
+        scheduleNextPaint(() => syncAllNativeBoundsRef.current());
         void getDesktopRuntimeMetrics().then((m) => {
           if (m) setMetrics(m);
         });
@@ -378,7 +409,7 @@ export const DeckView: React.FC = () => {
           nextPower !== 'hibernated';
         await setSlotPowerModeNative(slot.id, nextPower, shouldShow, nextMuted);
         if (shouldShow) {
-          window.requestAnimationFrame(() => syncAllNativeBoundsRef.current());
+          scheduleNextPaint(() => syncAllNativeBoundsRef.current());
         }
         void getDesktopRuntimeMetrics().then((m) => {
           if (m) setMetrics(m);
@@ -410,7 +441,7 @@ export const DeckView: React.FC = () => {
               return setSlotPowerModeNative(s.id, nextPower, shouldShow, nextMuted);
             })
         );
-        window.requestAnimationFrame(() => syncAllNativeBoundsRef.current());
+        scheduleNextPaint(() => syncAllNativeBoundsRef.current());
         void getDesktopRuntimeMetrics().then((m) => {
           if (m) setMetrics(m);
         });
@@ -474,7 +505,7 @@ export const DeckView: React.FC = () => {
         if (!res.ok) {
           notify(res.error ?? 'Erro ao navegar para a URL.', 'warn');
         } else if (wasHibernated) {
-          window.requestAnimationFrame(() => syncAllNativeBoundsRef.current());
+          scheduleNextPaint(() => syncAllNativeBoundsRef.current());
         }
       } else {
         reloadDeckSlot(slot.id);
@@ -576,10 +607,10 @@ export const DeckView: React.FC = () => {
   // Sincroniza bounds sempre que layout, slots, modais ou tamanho da janela mudarem
   useEffect(() => {
     if (!desktopStatus.embeddedSlotsSupported) return;
-    let rafId = 0;
+    let cancelScheduled: (() => void) | null = null;
     const scheduleSync = () => {
-      window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(() => {
+      cancelScheduled?.();
+      cancelScheduled = scheduleNextPaint(() => {
         syncAllNativeBounds();
       });
     };
@@ -594,7 +625,7 @@ export const DeckView: React.FC = () => {
     stageNode?.addEventListener('scroll', scheduleSync, { passive: true });
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      cancelScheduled?.();
       ro.disconnect();
       window.removeEventListener('resize', scheduleSync);
       stageNode?.removeEventListener('scroll', scheduleSync);
