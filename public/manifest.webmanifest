@@ -1,0 +1,16 @@
+{
+  "name": "Idle HUB Companion",
+  "short_name": "Idle HUB",
+  "description": "Deck multi-jogos idle, alertas de farm e recomendador de hunts",
+  "start_url": "/?view=companion",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

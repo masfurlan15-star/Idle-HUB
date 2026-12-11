@@ -1,0 +1,22 @@
+[package]
+name = "idle-hub"
+version = "1.0.0"
+description = "Idle HUB desktop shell com WebView2 isolado por conta"
+authors = ["Matheus"]
+edition = "2021"
+
+[lib]
+name = "idle_hub_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["unstable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39.1"
+windows-core = "0.62.2"
